@@ -56,7 +56,10 @@ const { installEditorFixture } = require("./editor-ui-fixture.cjs");
         }));
         if (command === "get_job_detail") {
           result.job.source_language = "en";
-          result.segments[1].source_text = text;
+          result.segments.forEach((cue, index) => {
+            cue.source_text = ["The runway is clear.", text, "The crew will call when they land."][index];
+            cue.translated_text = ["跑道已经清空。", "它已经起飞了。", "机组人员降落后会联系我们。"][index];
+          });
         }
         return result;
       };
@@ -101,6 +104,55 @@ const { installEditorFixture } = require("./editor-ui-fixture.cjs");
     await grammar.getByRole("button", { name: "收藏语法例句" }).click();
     await grammar.waitFor({ state: "hidden" });
 
+    const current = page.locator("#listening-current-source");
+    const media = page.locator("#listening-media-host audio");
+    await row.locator("[data-listen-time]").click();
+    await media.evaluate(element => element.pause());
+    await page.waitForFunction(() => document.querySelector("#listening-current-source")?.textContent === "It has taken off.");
+    const currentPoint = await current.evaluate(element => {
+      const range = document.createRange();
+      range.setStart(element.firstChild, 7);
+      range.setEnd(element.firstChild, 8);
+      const rect = range.getBoundingClientRect();
+      return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+    });
+    await page.mouse.click(...currentPoint);
+    await preview.getByRole("button", { name: "taken · take", exact: true }).waitFor();
+    await page.locator("#show-listening-transcript").click();
+    await page.mouse.click(...currentPoint);
+    await preview.getByRole("button", { name: "taken · take", exact: true }).waitFor();
+    await page.locator("#close-learning-selection").click();
+    await current.evaluate(element => {
+      const range = document.createRange();
+      range.setStart(element.firstChild, 7);
+      range.setEnd(element.firstChild, 16);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    await preview.getByRole("button", { name: "taken off · take off", exact: true }).waitFor();
+    assert.equal(await page.locator("#listening-selection-source mark").textContent(), "taken off");
+    await media.evaluate(element => { element.currentTime = 7; });
+    await page.waitForFunction(() => document.querySelector("#listening-current-source")?.dataset.currentSegmentId === "cue-2");
+    await page.locator("#analyze-listening-grammar").click();
+    await grammar.getByText("have + 过去分词").waitFor();
+    assert.equal(await page.locator("#listening-selection-source").textContent(), "It has taken off.");
+    await page.locator("#close-learning-selection").click();
+    const panelPosition = page.locator("#listening-layout-placement");
+    await panelPosition.selectOption("hidden");
+    await media.evaluate(element => { element.currentTime = 3.5; });
+    await page.waitForFunction(() => document.querySelector("#listening-current-source")?.dataset.currentSegmentId === "cue-1");
+    await page.locator("#listening-current-source").click();
+    await preview.getByRole("button", { name: "taken · take", exact: true }).waitFor();
+    assert.equal(await panelPosition.inputValue(), "right");
+    await page.setViewportSize({ width: 620, height: 760 });
+    await page.waitForFunction(() => document.querySelector(".listening-session")?.dataset.placement === "bottom");
+    assert.ok(await preview.isVisible());
+    await page.setViewportSize({ width: 1180, height: 760 });
+    await page.waitForFunction(() => document.querySelector(".listening-session")?.dataset.placement === "right");
+    await page.locator("#close-learning-selection").click();
+
     await page.locator("#show-learning").click();
     await page.locator('[data-learning-language="en"]').click();
     const card = page.locator('[data-learning-item="plane"]');
@@ -134,7 +186,7 @@ const { installEditorFixture } = require("./editor-ui-fixture.cjs");
     await card.getByRole("button", { name: "播放例句" }).click();
     await page.waitForFunction(() => document.querySelector("#listening-media-host audio")?.currentTime >= 3);
     assert.deepEqual(errors, []);
-    console.log("PASS: English point lookup, phrase selection, grammar, cards, replay and Anki cloze export");
+    console.log("PASS: English lookup from transcript and current cue, selection retained across playback, grammar, replay and Anki export");
   } finally {
     await browser.close();
   }

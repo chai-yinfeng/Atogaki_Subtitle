@@ -457,7 +457,7 @@ app.innerHTML = `
         <section class="listening-player">
           <div class="panel-heading compact">
             <div><p class="eyebrow">NOW PLAYING</p><h3 id="listening-job-title">选择一个节目开始收听</h3></div>
-            <label class="listening-layout-choice">全文位置<select id="listening-layout-placement"><option value="right">右侧</option><option value="bottom">下侧</option><option value="hidden">收起</option></select></label>
+            <label class="listening-layout-choice">字幕面板<select id="listening-layout-placement"><option value="right">右侧优先</option><option value="bottom">下侧</option><option value="hidden">收起</option></select></label>
             <button id="open-subtitle-overlay" type="button" class="secondary">打开悬浮字幕</button>
           </div>
           <div class="listening-session">
@@ -465,7 +465,7 @@ app.innerHTML = `
           <div id="listening-media-host" class="media-host"></div>
           <div class="listening-video-splitter" title="拖动调整视频高度；方向键微调，Home 恢复默认" tabindex="0" role="separator" aria-label="调整视频与当前字幕高度" aria-orientation="horizontal" aria-valuemin="25" aria-valuemax="90"></div>
           <div class="current-caption" aria-live="polite">
-            <p id="listening-current-source">原文字幕</p>
+            <p id="listening-current-source" data-learning-source>原文字幕</p>
             <p id="listening-current-translation">简体中文翻译</p>
           </div>
           <div class="playback-tools" aria-label="收听快捷操作">
@@ -483,18 +483,33 @@ app.innerHTML = `
           </div>
           <div class="listening-splitter" tabindex="0" role="separator" aria-label="调整播放与全文比例" aria-valuemin="25" aria-valuemax="75"></div>
           <div class="listening-reading" aria-label="全文阅读与收藏">
+          <div class="listening-panel-tabs" role="group" aria-label="字幕面板">
+            <button id="show-listening-transcript" type="button" class="secondary" aria-controls="listening-subtitle-list" aria-pressed="true">字幕全文</button>
+            <button id="show-listening-analysis" type="button" class="secondary" aria-controls="listening-analysis" aria-pressed="false">查词与句型</button>
+          </div>
+          <div class="listening-panel-body">
           <div id="listening-subtitle-list" class="listening-subtitle-list" aria-label="节目全文"></div>
-          <div id="listening-selection-menu" class="selection-menu hidden" role="dialog" aria-label="查词、句型与收藏">
-            <div><span>已选择</span><strong id="listening-selection-text"></strong></div>
-            <p id="listening-selection-message" role="status">可先收藏，之后在学习区补充标准译义。</p>
-            <div id="listening-dictionary-preview" class="hidden"></div>
-            <div id="listening-grammar-preview" class="hidden"></div>
+          <section id="listening-analysis" class="hidden" aria-label="查词与句型">
+          <p id="listening-analysis-empty">点击当前字幕或全文中的原文查词，也可以框选原文后分析句型。</p>
+          <div id="listening-selection-menu" class="hidden">
+            <div class="listening-selection-body">
+              <strong id="listening-selection-text"></strong>
+              <div class="listening-selection-context">
+                <p id="listening-selection-source"></p>
+                <p id="listening-selection-translation"></p>
+              </div>
+              <p id="listening-selection-message" role="status"></p>
+              <div id="listening-dictionary-preview" class="hidden"></div>
+              <div id="listening-grammar-preview" class="hidden"></div>
+            </div>
             <div class="selection-menu-actions">
               <button id="analyze-listening-grammar" type="button" class="secondary" hidden>分析句型</button>
               <button id="save-learning-selection" type="button">收藏词语／语法</button>
               <button id="save-learning-sentence" type="button" class="secondary">收藏整句</button>
-              <button id="close-learning-selection" type="button" class="secondary">关闭</button>
+              <button id="close-learning-selection" type="button" class="secondary">返回全文</button>
             </div>
+          </div>
+          </section>
           </div>
           </div>
           </div>
@@ -716,6 +731,10 @@ const listeningMediaMessage = document.querySelector<HTMLParagraphElement>("#lis
 const listeningSubtitleList = document.querySelector<HTMLDivElement>("#listening-subtitle-list");
 const listeningCurrentSource = document.querySelector<HTMLParagraphElement>("#listening-current-source");
 const listeningCurrentTranslation = document.querySelector<HTMLParagraphElement>("#listening-current-translation");
+const listeningAnalysis = document.querySelector<HTMLElement>("#listening-analysis")!;
+const listeningAnalysisEmpty = document.querySelector<HTMLElement>("#listening-analysis-empty")!;
+const listeningTranscriptButton = document.querySelector<HTMLButtonElement>("#show-listening-transcript")!;
+const listeningAnalysisButton = document.querySelector<HTMLButtonElement>("#show-listening-analysis")!;
 const listeningPreviousSubtitleButton = document.querySelector<HTMLButtonElement>("#listening-previous-subtitle");
 const listeningRewindMediaButton = document.querySelector<HTMLButtonElement>("#listening-rewind-media");
 const listeningTogglePlaybackButton = document.querySelector<HTMLButtonElement>("#listening-toggle-playback");
@@ -724,6 +743,9 @@ const listeningNextSubtitleButton = document.querySelector<HTMLButtonElement>("#
 const listeningPlaybackRateSelect = document.querySelector<HTMLSelectElement>("#listening-playback-rate");
 const listeningSelectionMenu = document.querySelector<HTMLDivElement>("#listening-selection-menu");
 const listeningSelectionText = document.querySelector<HTMLElement>("#listening-selection-text");
+const listeningSelectionSource = document.querySelector<HTMLElement>("#listening-selection-source")!;
+const listeningSelectionTranslation = document.querySelector<HTMLElement>("#listening-selection-translation")!;
+let selectingCurrentSubtitle = false;
 const listeningSelectionMessage = document.querySelector<HTMLParagraphElement>("#listening-selection-message");
 const listeningDictionaryPreview = document.querySelector<HTMLDivElement>("#listening-dictionary-preview");
 const analyzeListeningGrammarButton = document.querySelector<HTMLButtonElement>("#analyze-listening-grammar");
@@ -2460,7 +2482,11 @@ const areaNavigation = createAreaNavigation<JobDetail>({
     listeningSubtitleList?.replaceChildren();
     currentArea = area;
     if (area === "listening") {
-      if (listeningCurrentSource) listeningCurrentSource.textContent = "原文字幕";
+      if (listeningCurrentSource) {
+        listeningCurrentSource.textContent = "原文字幕";
+        delete listeningCurrentSource.dataset.currentSegmentId;
+        listeningCurrentSource.removeAttribute("title");
+      }
       if (listeningCurrentTranslation) listeningCurrentTranslation.textContent = "简体中文翻译";
     }
     if(taskDrawer.open)taskDrawer.close();
@@ -2565,6 +2591,12 @@ function selectionOffsetWithin(root: HTMLElement, node: Node, offset: number): n
   return range.toString().length;
 }
 
+function listeningSourceSegmentId(source?: HTMLElement | null): string | undefined {
+  return source === listeningCurrentSource
+    ? source?.dataset.currentSegmentId
+    : source?.closest<HTMLElement>("[data-segment-id]")?.dataset.segmentId;
+}
+
 function captureListeningSelection(): void {
   if (currentArea !== "listening" || !activeDetail || !listeningSubtitleList) return;
   const selection = window.getSelection();
@@ -2574,10 +2606,11 @@ function captureListeningSelection(): void {
     ?.closest<HTMLElement>("[data-learning-source]");
   const source = sourceFor(range.startContainer);
   const endSource = sourceFor(range.endContainer);
-  const segmentId = source?.closest<HTMLElement>("[data-segment-id]")?.dataset.segmentId;
-  const endId = endSource?.closest<HTMLElement>("[data-segment-id]")?.dataset.segmentId;
+  const segmentId = listeningSourceSegmentId(source);
+  const endId = listeningSourceSegmentId(endSource);
+  const withinCurrentCue = source === listeningCurrentSource && endSource === listeningCurrentSource;
   if (!source || !endSource || !segmentId || !endId ||
-      !listeningSubtitleList.contains(source) || !listeningSubtitleList.contains(endSource)) {
+      (!withinCurrentCue && (!listeningSubtitleList.contains(source) || !listeningSubtitleList.contains(endSource)))) {
     closeLearningSelection(false);
     return;
   }
@@ -2627,7 +2660,7 @@ function captureListeningWord(event: MouseEvent): void {
   if (!supportsListeningLookup(activeDetail?.job.source_language) || currentArea !== "listening" ||
       event.button !== 0 || event.detail > 1 || window.getSelection()?.isCollapsed === false) return;
   const source = (event.target as Element).closest<HTMLElement>("[data-learning-source]");
-  const segmentId = source?.closest<HTMLElement>("[data-segment-id]")?.dataset.segmentId;
+  const segmentId = listeningSourceSegmentId(source);
   if (!source || !segmentId) return;
   const doc = document as Document & {
     caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
@@ -2672,7 +2705,10 @@ function showListeningSelection(
   if (!grammarMode && previous && !previous.grammarMode && previous.segmentId === segmentId && previous.jobId === activeDetail.job.job_id &&
       previous.selectionStartUtf16 === start && previous.selectionEndUtf16 === end &&
       previous.crossCue?.endCue.segmentId === crossCue?.endCue.segmentId &&
-      previous.selectedText === selectedText) return;
+      previous.selectedText === selectedText) {
+    showListeningPane(true);
+    return;
+  }
   const selection: PendingLearningSelection = {
     jobId: activeDetail.job.job_id,
     segmentId,
@@ -2688,6 +2724,13 @@ function showListeningSelection(
   listeningDictionaryPreview?.replaceChildren();
   listeningDictionaryPreview?.classList.add("hidden");
   if (listeningSelectionText) listeningSelectionText.textContent = selection.selectedText || "查词";
+  listeningSelectionSource.lang = language ?? "";
+  listeningSelectionSource.innerHTML = crossCue
+    ? escapeHtml(selectedText)
+    : highlightSaved(text, [], [[start, end]]);
+  listeningSelectionTranslation.textContent = crossCue ? "" :
+    activeDetail.segments.find(cue => cue.id === segmentId)?.translated_text ?? "";
+  listeningSelectionTranslation.hidden = !listeningSelectionTranslation.textContent;
   if (listeningSelectionMessage) {
     listeningSelectionMessage.textContent = grammarMode ? ""
       : crossCue ? "已跨行选择日语原文，可分析句型。"
@@ -2701,7 +2744,9 @@ function showListeningSelection(
   if (saveLearningSentenceButton) saveLearningSentenceButton.hidden = Boolean(crossCue);
   if (analyzeListeningGrammarButton) analyzeListeningGrammarButton.hidden = !supportsListeningLookup(language) || grammarMode;
   listeningSelectionMenu?.classList.remove("hidden");
-  if (listeningSubtitleList) subtitleFollowState(listeningSubtitleList).userScrollingUntil = Number.MAX_SAFE_INTEGER;
+  listeningAnalysisEmpty.hidden = true;
+  showListeningPane(true);
+  listeningSelectionMenu?.querySelector(".listening-selection-body")?.scrollTo(0, 0);
   if (grammarMode && language === "ja") {
     void japaneseGrammar.analyze({
       jobId: selection.jobId, segmentId, sourceText: text, start, end,
@@ -2790,8 +2835,8 @@ function renderListeningDictionary(
   const showWord = (index: number) => {
     const word = result.words[index];
     wordButtons.forEach((button, current) => button.setAttribute("aria-pressed", String(current === index)));
-    detail.innerHTML = `<p class="listening-word-context" lang="${language}">${escapeHtml(search.text.slice(0, word.start))}<mark>${escapeHtml(word.surface)}</mark>${escapeHtml(search.text.slice(word.end))}</p>
-      <p><strong lang="${language}">${escapeHtml(word.lemma)}</strong> ${escapeHtml(word.reading)}${word.unknown ? " · 词形待确认" : ""}</p>
+    listeningSelectionSource.innerHTML = highlightSaved(search.text, [], [[word.start, word.end]]);
+    detail.innerHTML = `<p><strong lang="${language}">${escapeHtml(word.lemma)}</strong> ${escapeHtml(word.reading)}${word.unknown ? " · 词形待确认" : ""}</p>
       ${word.formNote && !word.unknown ? `<p><strong>本句词形</strong> ${escapeHtml(word.formNote)}</p>` : ""}
       ${word.entries.length ? '<label>词条 <select data-listening-entry></select></label><div data-listening-senses></div>' : "<p>当前没有查到词典释义。</p>"}`;
     const entrySelect = detail.querySelector<HTMLSelectElement>("[data-listening-entry]");
@@ -2873,16 +2918,28 @@ async function saveListeningGrammarFeedback(request: GrammarFeedback): Promise<v
   await refreshLearningItems();
 }
 
+function showListeningPane(analysis: boolean): void {
+  const moveFocus = (analysis ? listeningSubtitleList : listeningAnalysis)?.contains(document.activeElement);
+  if (analysis) listeningLayout.reveal();
+  listeningAnalysis.classList.toggle("hidden", !analysis);
+  listeningTranscriptButton.setAttribute("aria-pressed", String(!analysis));
+  listeningAnalysisButton.setAttribute("aria-pressed", String(analysis));
+  if (listeningSubtitleList) {
+    listeningSubtitleList.inert = analysis;
+    if (!analysis) subtitleFollowState(listeningSubtitleList).userScrollingUntil = Date.now() + 3_000;
+  }
+  if (moveFocus) (analysis ? listeningAnalysisButton : listeningTranscriptButton).focus({ preventScroll: true });
+}
+
 function closeLearningSelection(clearBrowserSelection = true): void {
   pendingLearningSelection = null;
+  showListeningPane(false);
   japaneseGrammar.clear();
   listeningDictionaryPreview?.replaceChildren();
   listeningDictionaryPreview?.classList.add("hidden");
   listeningSelectionMenu?.classList.add("hidden");
+  listeningAnalysisEmpty.hidden = false;
   if (clearBrowserSelection) window.getSelection()?.removeAllRanges();
-  if (listeningSubtitleList) {
-    subtitleFollowState(listeningSubtitleList).userScrollingUntil = Date.now() + 3_000;
-  }
 }
 
 function setLearningBusy(busy: boolean): void {
@@ -4350,10 +4407,25 @@ function updateActiveSubtitle(milliseconds: number): void {
     if (currentTranslation.textContent !== translated) currentTranslation.textContent = translated;
     currentTranslation.classList.toggle("stale", segment?.translation_stale ?? false);
   }
-  if (currentArea === "listening" && listeningCurrentSource && listeningCurrentSource.textContent !== sourceText) listeningCurrentSource.textContent = sourceText;
-  if (currentArea === "listening" && listeningCurrentTranslation) {
-    const translated = segment?.translated_text || `尚无${languageLabel(activeTargetLanguage())}翻译`;
-    if (listeningCurrentTranslation.textContent !== translated) listeningCurrentTranslation.textContent = translated;
+  if (currentArea === "listening" && !selectingCurrentSubtitle) {
+    if (listeningCurrentSource) {
+      if (listeningCurrentSource.dataset.currentSegmentId !== (nextId ?? undefined)) {
+        if (nextId) {
+          listeningCurrentSource.dataset.currentSegmentId = nextId;
+          listeningCurrentSource.title = supportsListeningLookup(activeDetail?.job.source_language)
+            ? "点击原文查词，也可框选后分析句型"
+            : "框选原文后收藏";
+        } else {
+          delete listeningCurrentSource.dataset.currentSegmentId;
+          listeningCurrentSource.removeAttribute("title");
+        }
+      }
+      if (listeningCurrentSource.textContent !== sourceText) listeningCurrentSource.textContent = sourceText;
+    }
+    if (listeningCurrentTranslation) {
+      const translated = segment?.translated_text || `尚无${languageLabel(activeTargetLanguage())}翻译`;
+      if (listeningCurrentTranslation.textContent !== translated) listeningCurrentTranslation.textContent = translated;
+    }
   }
   if (activeSegmentId !== nextId) {
     activeSegmentId = nextId;
@@ -4395,7 +4467,7 @@ function registerSubtitleFollowHost(host: HTMLElement | null): void {
 
 function followActiveSubtitle(host: HTMLElement, card: HTMLElement): void {
   const state = subtitleFollowState(host);
-  if (!mediaPlayer.media || mediaPlayer.media.paused || Date.now() < state.userScrollingUntil) return;
+  if (host.inert || !mediaPlayer.media || mediaPlayer.media.paused || Date.now() < state.userScrollingUntil) return;
   if (host.scrollHeight <= host.clientHeight + 1) return;
   const targetTop = Math.max(
     0,
@@ -4841,9 +4913,19 @@ learningDictionaryDialog?.addEventListener("close", () => {
   activeLearningItemId = null;
   activeLearningProviderId = "summary";
 });
-listeningSubtitleList?.addEventListener("mouseup", captureListeningSelection);
-listeningSubtitleList?.addEventListener("keyup", captureListeningSelection);
-listeningSubtitleList?.addEventListener("click", captureListeningWord);
+for (const sourceHost of [listeningSubtitleList, listeningCurrentSource]) {
+  sourceHost?.addEventListener("mouseup", captureListeningSelection);
+  sourceHost?.addEventListener("keyup", captureListeningSelection);
+  sourceHost?.addEventListener("click", captureListeningWord);
+}
+listeningCurrentSource?.addEventListener("pointerdown", event => {
+  if (event.button === 0) selectingCurrentSubtitle = true;
+});
+for (const event of ["pointerup", "pointercancel", "blur"] as const) {
+  window.addEventListener(event, () => { selectingCurrentSubtitle = false; });
+}
+listeningTranscriptButton.onclick = () => showListeningPane(false);
+listeningAnalysisButton.onclick = () => showListeningPane(true);
 listeningSubtitleList?.addEventListener("click", event => {
   const button = (event.target as Element).closest<HTMLButtonElement>("[data-cue-grammar]");
   if (!button) return;
@@ -4863,7 +4945,7 @@ analyzeListeningGrammarButton?.addEventListener("click", () => {
   }, true, crossCue);
 });
 document.querySelector("#open-japanese-grammar")?.addEventListener("click", () => japaneseGrammar.open());
-listeningSelectionMenu?.addEventListener("keydown", event => {
+listeningAnalysis.addEventListener("keydown", event => {
   if (event.key === "Escape") closeLearningSelection();
 });
 saveLearningSelectionButton?.addEventListener("click", () => {

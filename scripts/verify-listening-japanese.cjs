@@ -70,7 +70,7 @@ const { installEditorFixture } = require("./editor-ui-fixture.cjs");
     assert.deepEqual(await page.evaluate(() => window.__japaneseRequests[0]), {
       text: "昨日は本を読んでいたけど", start: 5, end: 5,
     });
-    assert.equal(await preview.locator("mark").textContent(), "読んで");
+    assert.equal(await page.locator("#listening-selection-source mark").textContent(), "読んで");
     assert.equal(await page.locator("#save-learning-selection").isVisible(), false);
     await preview.locator("select").selectOption("1");
     await preview.getByText("to read").waitFor();

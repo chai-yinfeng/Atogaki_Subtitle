@@ -21,25 +21,33 @@ export function mountListeningLayout(root: HTMLElement) {
   const session = root.querySelector<HTMLElement>(".listening-session")!;
   const playback = root.querySelector<HTMLElement>(".listening-playback")!;
   const reading = root.querySelector<HTMLElement>(".listening-reading")!;
+  const narrow = matchMedia("(max-width: 620px)");
+  let visiblePlacement: Exclude<Placement, "hidden"> = layout.placement === "bottom" ? "bottom" : "right";
+  const placement = () => layout.placement === "right" && narrow.matches ? "bottom" : layout.placement;
   type Field = "right" | "bottom" | "video";
   let drag: { id: number; field: Field; vertical: boolean; origin: number; value: number; extent: number } | null = null;
-  const field = (target: HTMLElement): Field => target === videoHandle ? "video" : layout.placement === "bottom" ? "bottom" : "right";
+  const field = (target: HTMLElement): Field => target === videoHandle ? "video" : placement() === "bottom" ? "bottom" : "right";
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(layout)); } catch { /* Optional preference. */ } };
   const render = () => {
     const outer = field(handle);
-    session.dataset.placement = layout.placement;
+    session.dataset.placement = placement();
     session.style.setProperty("--listening-primary-ratio", `${layout[outer]}fr`);
     session.style.setProperty("--listening-reading-ratio", `${100 - layout[outer]}fr`);
     playback.style.setProperty("--listening-video-ratio", `${layout.video}fr`);
     playback.style.setProperty("--listening-caption-ratio", `${100 - layout.video}fr`);
     select.value = layout.placement;
     reading.inert = layout.placement === "hidden";
-    handle.setAttribute("aria-orientation", layout.placement === "bottom" ? "horizontal" : "vertical");
+    handle.setAttribute("aria-orientation", placement() === "bottom" ? "horizontal" : "vertical");
     handle.setAttribute("aria-valuenow", String(Math.round(layout[outer])));
     videoHandle.setAttribute("aria-valuenow", String(Math.round(layout.video)));
   };
   const change = (name: Field, value: number) => { layout[name] = Math.max(25, Math.min(name === "video" ? 90 : 75, value)); render(); };
-  select.addEventListener("change", () => { layout.placement = select.value as Placement; render(); persist(); }, { signal: events.signal });
+  select.addEventListener("change", () => {
+    layout.placement = select.value as Placement;
+    if (layout.placement !== "hidden") visiblePlacement = layout.placement;
+    render(); persist();
+  }, { signal: events.signal });
+  narrow.addEventListener("change", render, { signal: events.signal });
   for (const target of [handle, videoHandle]) {
     target.addEventListener("keydown", event => {
       const name = field(target), vertical = name !== "right";
@@ -64,5 +72,12 @@ export function mountListeningLayout(root: HTMLElement) {
     for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) target.addEventListener(name, finish, { signal: events.signal });
   }
   render();
-  return { dispose() { events.abort(); drag = null; } };
+  return {
+    reveal() {
+      if (layout.placement !== "hidden") return;
+      layout.placement = visiblePlacement;
+      render(); persist();
+    },
+    dispose() { events.abort(); drag = null; },
+  };
 }

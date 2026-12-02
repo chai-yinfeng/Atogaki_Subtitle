@@ -49,6 +49,13 @@ const path = require('node:path');
       await list.hover(); await page.mouse.wheel(0, 400);
       await page.waitForFunction(() => document.querySelector('#listening-subtitle-list').scrollTop > 0);
       assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0);
+      const scrollTop = await list.evaluate(element => element.scrollTop);
+      await page.locator('#show-listening-analysis').click();
+      assert.equal(await list.isVisible(), false);
+      assert.deepEqual(await videoSize(), initialVideo, 'analysis must leave the video and caption geometry intact');
+      await page.locator('#show-listening-transcript').click();
+      assert.equal(await list.evaluate(element => element.scrollTop), scrollTop);
+      assert.equal(await list.isVisible(), true);
       await page.locator('.listening-playback-info summary').click();
       assert.equal((await measure()).listHeight, layout.listHeight, 'opening playback details must not reduce subtitle reading space');
       if (process.env.ATOGAKI_SCREENSHOTS_DIR) {
