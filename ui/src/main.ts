@@ -509,7 +509,7 @@ app.innerHTML = `
     ${usageGuide}
     <section id="learning-view" class="learning-view hidden" aria-labelledby="learning-title">
       <div class="module-heading learning-heading">
-        <div><p class="eyebrow">LEARNING LIBRARY</p><h2 id="learning-title">学习</h2><p>保存词语、短语、语法表达与整句，在原节目语境中反复回听。</p></div>
+        <div><h2 id="learning-title">学习</h2></div>
         <div class="learning-card-actions">
           <button id="open-japanese-grammar" type="button" class="secondary">日语语法</button>
           <button id="refresh-learning" type="button" class="secondary">刷新单词本</button>
@@ -517,11 +517,30 @@ app.innerHTML = `
       </div>
       <div class="learning-language-bar">
         <nav id="learning-language-tabs" class="learning-language-tabs" aria-label="选择单词本语言">
-          <button type="button" class="secondary" data-learning-language="ja">日语单词本 <span data-learning-language-count="ja">0</span></button>
-          <button type="button" class="secondary" data-learning-language="en">英语单词本 <span data-learning-language-count="en">0</span></button>
-          <button type="button" class="secondary" data-learning-language="ko">韩语单词本 <span data-learning-language-count="ko">0</span></button>
+          <button type="button" class="secondary" data-learning-language="ja">日语 <span data-learning-language-count="ja">0</span></button>
+          <button type="button" class="secondary" data-learning-language="en">英语 <span data-learning-language-count="en">0</span></button>
+          <button type="button" class="secondary" data-learning-language="ko">韩语 <span data-learning-language-count="ko">0</span></button>
         </nav>
         <span id="learning-language-summary"></span>
+      </div>
+      <div id="learning-controls" class="learning-controls">
+        <div class="learning-toolbar">
+          <div class="learning-modes" role="group" aria-label="学习视图">
+            <button id="learning-library" type="button" class="secondary" aria-controls="learning-item-list" aria-pressed="true">单词本</button>
+            <button id="learning-review" type="button" class="secondary" aria-controls="learning-item-list" aria-pressed="false">复习卡片</button>
+          </div>
+          <details class="editor-menu learning-export">
+            <summary>导出到 Anki</summary>
+            <div class="editor-menu-items">
+              <button id="export-anki" type="button" class="secondary">导出 Anki 普通卡</button>
+              <button id="export-anki-cloze" type="button" class="secondary">导出 Anki 挖空卡</button>
+            </div>
+          </details>
+        </div>
+        <div class="learning-filters">
+          <input id="learning-search" type="search" aria-label="搜索学习条目" placeholder="搜索词句、释义、例句" />
+          <select id="learning-task-filter" aria-label="按来源任务筛选"><option value="">全部来源任务</option></select>
+        </div>
       </div>
       <p id="learning-message" class="learning-message" role="status"></p>
       <div id="learning-item-list" class="learning-item-list"></div>
@@ -718,6 +737,7 @@ const japaneseGrammar = mountJapaneseGrammar(
 const saveLearningSelectionButton = document.querySelector<HTMLButtonElement>("#save-learning-selection");
 const saveLearningSentenceButton = document.querySelector<HTMLButtonElement>("#save-learning-sentence");
 const learningItemList = document.querySelector<HTMLDivElement>("#learning-item-list");
+const learningControls = document.querySelector<HTMLElement>("#learning-controls")!;
 const learningMessage = document.querySelector<HTMLParagraphElement>("#learning-message");
 const learningLanguageTabs = document.querySelector<HTMLElement>("#learning-language-tabs");
 const learningLanguageSummary = document.querySelector<HTMLElement>("#learning-language-summary");
@@ -991,6 +1011,7 @@ const editorRepairDialog = document.querySelector<HTMLDialogElement>("#editor-re
 const editorLayout = mountEditorLayout(editorRoot);
 const listeningLayout = mountListeningLayout(document.querySelector<HTMLElement>("#listening-view")!);
 const editorMenus = mountEditorMenus(editorRoot);
+const learningMenus = mountEditorMenus(learningControls);
 const editorWaveform = createEditorWaveform({
   context: () => activeDetail && currentArea === "karaoke" ? {
     jobId: activeDetail.job.job_id, navigation: navigationRequestId,
@@ -1402,6 +1423,7 @@ window.addEventListener("pagehide", () => {
   editorLayout.dispose();
   listeningLayout.dispose(); onlinePanel?.dispose();
   editorMenus.dispose();
+  learningMenus.dispose();
   editorFollow.dispose();
   if (timelinePaintFrame !== null) cancelAnimationFrame(timelinePaintFrame);
   editorTimeline.dispose();
@@ -2938,9 +2960,7 @@ async function refreshLearningItems(): Promise<void> {
     renderLearningItems();
     if (learningDictionaryDialog?.open && activeLearningItemId) renderLearningDictionary();
     if (learningMessage) {
-      learningMessage.textContent = learningItems.length
-        ? "日语、英语和韩语收藏分别保存在对应单词本中。"
-        : "从收听区选择原文，建立第一个学习条目。";
+      learningMessage.textContent = "";
       learningMessage.classList.remove("warning");
     }
   } catch (error) {
@@ -2972,23 +2992,35 @@ function learningReviewCard(detail: LearningItemDetail): string {
   const question = hasContext
     ? `${escapeHtml(before)}<mark aria-label="待填写">[…]</mark>${escapeHtml(after)}`
     : escapeHtml(text);
-  return `<article class="learning-card" data-learning-item="${escapeHtml(detail.item.id)}">
-    <p lang="${escapeHtml(detail.item.source_language)}">${question}</p>
-    <details><summary>显示答案</summary>
-      <p><strong>${escapeHtml(detail.item.source_text)}</strong> ${escapeHtml(detail.item.meaning_text ?? "")}</p>
-      ${occurrence ? `<blockquote><strong>${learningOccurrenceSource(occurrence, hasContext)}</strong>${occurrence.segment_translation_snapshot ? `<span>${escapeHtml(occurrence.segment_translation_snapshot)}</span>` : ""}</blockquote>` : ""}
-      ${occurrence?.job_id ? `<button type="button" class="secondary" data-play-learning-source="${escapeHtml(detail.item.id)}">播放例句</button>` : ""}
+  return `<article class="learning-card learning-review-card" data-learning-item="${escapeHtml(detail.item.id)}">
+    <p class="learning-review-prompt" lang="${escapeHtml(detail.item.source_language)}">${question}</p>
+    <details class="learning-review-disclosure"><summary><span>显示答案</span><span>隐藏答案</span></summary>
+      <div class="learning-review-answer">
+        <div class="learning-review-definition">
+          <strong lang="${escapeHtml(detail.item.source_language)}">${escapeHtml(detail.item.source_text)}</strong>
+          ${detail.item.meaning_text ? `<p>${escapeHtml(detail.item.meaning_text)}</p>` : ""}
+        </div>
+        ${occurrence ? `<div class="learning-review-context">
+          <p lang="${escapeHtml(detail.item.source_language)}">${learningOccurrenceSource(occurrence, hasContext)}</p>
+          ${occurrence.segment_translation_snapshot ? `<p>${escapeHtml(occurrence.segment_translation_snapshot)}</p>` : ""}
+          <footer>
+            <span>${escapeHtml(occurrence.job_display_name_snapshot)} · ${formatTime(occurrence.start_ms)}</span>
+            ${occurrence.job_id ? `<button type="button" class="secondary" data-play-learning-source="${escapeHtml(detail.item.id)}">播放例句</button>` : ""}
+          </footer>
+        </div>` : ""}
+      </div>
     </details>
   </article>`;
 }
 
 function renderLearningItems(): void {
   if (!learningItemList) return;
+  learningItemList.classList.toggle("learning-review-list", learningReview);
   const allLanguageItems = learningItems.filter(detail => detail.item.source_language === activeLearningLanguage);
-  const languageItems = allLanguageItems.filter(detail =>
+  const viewItems = learningReview ? allLanguageItems.filter(detail => !detail.item.grammar_feedback) : allLanguageItems;
+  const languageItems = viewItems.filter(detail =>
     matchesQuery(learningQuery,[detail.item.source_text,detail.item.meaning_text,grammarFeedbackLabel(detail.item.grammar_feedback),...detail.occurrences.map(o=>o.segment_source_snapshot)])
-    && (!learningTaskFilter || detail.occurrences.some(o=>o.job_id===learningTaskFilter))
-    && (!learningReview || !detail.item.grammar_feedback));
+    && (!learningTaskFilter || detail.occurrences.some(o=>o.job_id===learningTaskFilter)));
   const taskFilter = document.querySelector<HTMLSelectElement>("#learning-task-filter");
   if (taskFilter) {
     const sources = new Map(learningItems.flatMap(d=>d.occurrences.filter(o=>o.job_id).map(o=>[o.job_id!,o.job_display_name_snapshot] as const)));
@@ -3006,14 +3038,17 @@ function renderLearningItems(): void {
     if (countHost) countHost.textContent = String(count);
   });
   if (learningLanguageSummary) {
-    learningLanguageSummary.textContent = `${languageName} · ${languageItems.length} 个条目${learningQuery.trim() || learningTaskFilter ? `（共 ${allLanguageItems.length} 个）` : ""}`;
+    const unit = learningReview ? "张卡片" : "个条目";
+    learningLanguageSummary.textContent = `${languageItems.length} ${unit}${learningQuery.trim() || learningTaskFilter ? `（共 ${viewItems.length} ${unit}）` : ""}`;
   }
   if (learningItems.length === 0) {
     learningItemList.innerHTML = '<div class="empty-state"><strong>单词本还是空的。</strong><span>到收听区选择词语、短语或语法表达；也可以直接收藏整句。</span></div>';
     return;
   }
   if (languageItems.length === 0) {
-    learningItemList.innerHTML = allLanguageItems.length
+    learningItemList.innerHTML = learningReview && !viewItems.length
+      ? '<div class="empty-state"><strong>暂无复习卡片。</strong><span>在收听区收藏词语、句型或整句后，即可在此复习。</span></div>'
+      : allLanguageItems.length
       ? '<div class="empty-state"><strong>没有匹配的学习条目。</strong><span>请调整搜索文字或来源任务筛选。</span></div>'
       : `<div class="empty-state"><strong>${escapeHtml(languageName)}单词本还是空的。</strong><span>打开一项${escapeHtml(languageName)}任务，在收听区选择词语、短语或语法表达。</span></div>`;
     return;
@@ -5117,28 +5152,27 @@ function addOfflineTools(): void {
     renderJobs(latestJobs);
   };
   jobList?.before(jobsSearch);
-  const learningBar = document.createElement("div");
-  learningBar.className = "offline-tools";
-  learningBar.innerHTML =
-    '<input id="learning-search" type="search" aria-label="搜索学习条目" placeholder="搜索词句、释义、例句"/><select id="learning-task-filter" aria-label="按来源任务筛选"><option value="">全部来源任务</option></select><button id="learning-review" type="button" class="secondary" aria-pressed="false">复习卡片</button><button id="export-anki" type="button" class="secondary">导出 Anki</button><button id="export-anki-cloze" type="button" class="secondary">导出 Anki 挖空卡</button>';
-  learningItemList?.before(learningBar);
-  learningBar.querySelector<HTMLInputElement>("input")!.oninput = (event) => {
+  learningControls.querySelector<HTMLInputElement>("#learning-search")!.oninput = (event) => {
     learningQuery = (event.target as HTMLInputElement).value;
     renderLearningItems();
   };
-  learningBar.querySelector<HTMLSelectElement>("select")!.onchange = (event) => {
+  learningControls.querySelector<HTMLSelectElement>("#learning-task-filter")!.onchange = (event) => {
     learningTaskFilter = (event.target as HTMLSelectElement).value;
     renderLearningItems();
   };
-  const review = learningBar.querySelector<HTMLButtonElement>("#learning-review")!;
-  review.onclick = () => {
-    learningReview = !learningReview;
-    review.textContent = learningReview ? "返回单词本" : "复习卡片";
+  const review = learningControls.querySelector<HTMLButtonElement>("#learning-review")!;
+  const library = learningControls.querySelector<HTMLButtonElement>("#learning-library")!;
+  const setLearningReview = (enabled: boolean) => {
+    if (learningReview === enabled) return;
+    learningReview = enabled;
     review.setAttribute("aria-pressed", String(learningReview));
+    library.setAttribute("aria-pressed", String(!learningReview));
     renderLearningItems();
   };
-  const plainExport = learningBar.querySelector<HTMLButtonElement>("#export-anki")!;
-  const clozeExport = learningBar.querySelector<HTMLButtonElement>("#export-anki-cloze")!;
+  review.onclick = () => setLearningReview(true);
+  library.onclick = () => setLearningReview(false);
+  const plainExport = learningControls.querySelector<HTMLButtonElement>("#export-anki")!;
+  const clozeExport = learningControls.querySelector<HTMLButtonElement>("#export-anki-cloze")!;
   const exportDeck = async (cloze: boolean) => {
     plainExport.disabled = clozeExport.disabled = true;
     try {

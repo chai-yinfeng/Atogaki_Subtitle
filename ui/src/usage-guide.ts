@@ -14,7 +14,7 @@ export const usageGuide = `<dialog id="usage-guide" class="task-sheet usage-guid
   </details>
   <details><summary>复习卡片与导出 Anki</summary>
     <p>在「学习」选好语言，再点「复习卡片」。有上下文的词或句型会显示挖空的例句，想好答案后再展开。也可以回到节目听原句。</p>
-    <p>「导出 Anki」生成包含全部来源例句的 TSV。「导出 Anki 挖空卡」为每张有可用例句的词语或句型卡选一条例句，在 Anki 中以挖空笔记类型导入。</p>
+    <p>打开「导出到 Anki」菜单。普通卡 TSV 包含全部来源例句，挖空卡 TSV 为每张有可用例句的词语或句型卡选一条例句，在 Anki 中以挖空笔记类型导入。</p>
   </details>
   <details><summary>One Pass 与 Two Pass</summary>
     <p>One Pass 直接显示识别结果，后面的声音可能让字幕继续修订。Two Pass 先显示草稿，再用第二次识别确认文字。字幕标为定稿后会停止修订，重要内容仍可听原音确认。</p>

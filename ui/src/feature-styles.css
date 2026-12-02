@@ -36,17 +36,32 @@ p { margin-top: 0; }
 .selection-menu-actions button { align-self: auto; padding: 7px 10px; font-size: 11px; }
 
 .learning-view { margin-top: 34px; }
-.learning-heading { align-items: end; }
-.learning-language-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0 8px; }
+.learning-heading { align-items: center; flex-wrap: wrap; }
+.learning-heading h2 { margin: 0; }
+.learning-language-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
 .learning-language-bar > span { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
 .learning-language-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
 .learning-language-tabs button { display: flex; align-items: center; gap: 7px; border-color: var(--border); color: var(--foreground); background: var(--surface); }
 .learning-language-tabs button span { min-width: 18px; border-radius: 999px; padding: 1px 5px; color: var(--muted-foreground); background: var(--card); font-size: 9px; text-align: center; }
 .learning-language-tabs button.active { border-color: var(--border); color: var(--foreground); background: var(--accent); }
 .learning-language-tabs button.active span { color: var(--muted-foreground); background: var(--accent); }
-.learning-message { min-height: 18px; color: var(--muted-foreground); font-size: 12px; }
-.learning-message.warning { color: #9a3e31; }
-.learning-item-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); align-items: start; gap: 14px; }
+.learning-controls { display: grid; gap: 12px; margin-bottom: 16px; }
+.learning-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.learning-modes { display: flex; flex-wrap: wrap; gap: 4px; }
+.learning-modes button { border-color: transparent; box-shadow: none; }
+.learning-modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); font-weight: 600; }
+.learning-export { margin-inline-start: auto; }
+.learning-export > summary { padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); background: var(--background); }
+.learning-export > summary:hover, .learning-export[open] > summary { background: var(--accent); }
+.learning-export .editor-menu-items { width: max-content; border-radius: 8px; background: var(--popover); }
+.learning-export .editor-menu-items button { justify-content: start; border-color: transparent; box-shadow: none; }
+.learning-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; max-width: 680px; }
+@media (max-width: 520px) { .learning-filters { grid-template-columns: minmax(0, 1fr); } }
+.learning-message { margin-bottom: 12px; color: var(--muted-foreground); font-size: 12px; overflow-wrap: anywhere; }
+.learning-message:empty { margin: 0; }
+.learning-message.warning { color: var(--destructive); }
+.learning-item-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); align-items: start; gap: 14px; }
+.learning-review-list { grid-template-columns: minmax(0, 1fr); max-width: 72ch; }
 .learning-card { min-width: 0; display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 15px; padding: 16px; background: var(--card); }
 .learning-card-heading { display: flex; align-items: start; justify-content: space-between; gap: 14px; }
 .learning-card-heading span, .learning-source-meta { color: var(--muted-foreground); font-size: 10px; }
@@ -58,6 +73,18 @@ p { margin-top: 0; }
 .learning-card blockquote span { color: var(--muted-foreground); font-size: 11px; line-height: 1.55; }
 .learning-card-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .learning-card-actions button { align-self: auto; padding: 7px 10px; font-size: 10px; }
+.learning-review-card { gap: 8px; border-radius: 10px; padding: 16px clamp(14px, 3vw, 24px); overflow-wrap: anywhere; }
+.learning-review-prompt { margin: 0; font-size: clamp(16px, 2vw, 20px); line-height: 1.7; }
+.learning-review-prompt mark, #learning-view .saved-expression { padding: 1px 4px; border-radius: 4px; color: var(--accent-foreground); background: var(--accent); }
+.learning-review-prompt mark { display: inline-block; min-width: 2em; text-align: center; box-shadow: inset 0 -1px var(--ring); }
+.learning-review-disclosure > summary { width: fit-content; min-height: 36px; color: var(--foreground); }
+.learning-review-disclosure:not([open]) > summary > span:last-child, .learning-review-disclosure[open] > summary > span:first-child { display: none; }
+.learning-review-answer { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.learning-review-definition, .learning-review-context { display: grid; gap: 4px; }
+.learning-review-definition strong { font-size: 16px; }
+.learning-review-context > p + p, .learning-review-context footer { color: var(--muted-foreground); }
+.learning-review-context footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; }
+.learning-review-context footer button { min-height: 32px; font-size: 12px; }
 .learning-dictionary-dialog { width: min(780px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow: auto; border: 1px solid var(--border); border-radius: 18px; padding: 24px; color: var(--ink); background: var(--card); box-shadow: none; }
 .learning-dictionary-dialog::backdrop { background: var(--card); backdrop-filter: blur(4px); }
 .learning-provider-tabs { display: flex; gap: 8px; margin: 18px 0 14px; overflow-x: auto; padding-bottom: 3px; }
